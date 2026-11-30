@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Agendamento de Camas</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        table { border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #999; padding: 6px 12px; }
+        th { background: #eee; }
+        label { display: block; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <h1>Agendamento de Camas</h1>
+    <a href="login.php?sair=1">Sair</a>
+
+    <h2>Formulário</h2>
+    <input type="hidden" id="id">
+
+    <label>Cama:</label>
+    <select id="cama"></select>
+
+    <label>Início:</label>
+    <input type="datetime-local" id="inicio">
+
+    <label>Fim:</label>
+    <input type="datetime-local" id="fim">
+
+    <br><br>
+    <button onclick="cadastrar()">Cadastrar</button>
+    <button onclick="atualizar()">Atualizar</button>
+    <button onclick="limpar()">Limpar</button>
+
+    <h2>Agendamentos</h2>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Cama</th>
+            <th>Cliente</th>
+            <th>Início</th>
+            <th>Fim</th>
+            <th>Ações</th>
+        </tr>
+        <tbody id="lista"></tbody>
+    </table>
+
+    <script>
+function carregarCamas() {
+    fetch('agendamentos.php?camas=1')
+    .then(function (resposta) { return resposta.json(); })
+    .then(function (camas) {
+        var select = document.getElementById('cama');
+        for (var i = 0; i < camas.length; i++) {
+            select.innerHTML += '<option value="' + camas[i].id + '">' + camas[i].descricao + '</option>';
+        }
+    });
+}
+
+function listar() {
+    fetch('agendamentos.php')
+    .then(function (resposta) { return resposta.json(); })
+    .then(function (lista) {
+        if (lista.sucesso === false) {
+            window.location.href = 'login.php';
+            return;
+        }
+
+        var tabela = document.getElementById('lista');
+        tabela.innerHTML = '';
+
+        for (var i = 0; i < lista.length; i++) {
+            var a = lista[i];
+            tabela.innerHTML += '<tr>' +
+                '<td>' + a.ID + '</td>' +
+                '<td>' + a.cama + '</td>' +
+                '<td>' + a.cliente + '</td>' +
+                '<td>' + a.DT_inicio + '</td>' +
+                '<td>' + a.DT_fim + '</td>' +
+                '<td>' +
+                    '<button onclick="editar(' + a.ID + ',' + a.ID_cama + ',\'' + a.DT_inicio + '\',\'' + a.DT_fim + '\')">Editar</button> ' +
+                    '<button onclick="excluir(' + a.ID + ')">Excluir</button>' +
+                '</td>' +
+                '</tr>';
+        }
+    });
+}
+
+function cadastrar() {
+    var dados = {
+        id_cama: document.getElementById('cama').value,
+        inicio: document.getElementById('inicio').value,
+        fim: document.getElementById('fim').value
+    };
+
+    fetch('agendamentos.php', {
+        method: 'POST',
+        body: JSON.stringify(dados)
+    })
+    .then(function (resposta) { return resposta.json(); })
+    .then(function (resposta) {
+        alert(resposta.mensagem);
+        limpar();
+        listar();
+    });
+}
+
+function editar(id, id_cama, inicio, fim) {
+    document.getElementById('id').value = id;
+    document.getElementById('cama').value = id_cama;
+    document.getElementById('inicio').value = inicio.replace(' ', 'T');
+    document.getElementById('fim').value = fim.replace(' ', 'T');
+}
+
+function atualizar() {
+    var dados = {
+        id: document.getElementById('id').value,
+        id_cama: document.getElementById('cama').value,
+        inicio: document.getElementById('inicio').value,
+        fim: document.getElementById('fim').value
+    };
+
+    fetch('agendamentos.php', {
+        method: 'PUT',
+        body: JSON.stringify(dados)
+    })
+    .then(function (resposta) { return resposta.json(); })
+    .then(function (resposta) {
+        alert(resposta.mensagem);
+        limpar();
+        listar();
+    });
+}
+
+function excluir(id) {
+    fetch('agendamentos.php', {
+        method: 'DELETE',
+        body: JSON.stringify({ id: id })
+    })
+    .then(function (resposta) { return resposta.json(); })
+    .then(function (resposta) {
+        alert(resposta.mensagem);
+        listar();
+    });
+}
+
+function limpar() {
+    document.getElementById('id').value = '';
+    document.getElementById('inicio').value = '';
+    document.getElementById('fim').value = '';
+}
+
+carregarCamas();
+listar();
+    </script>
+</body>
+</html>
