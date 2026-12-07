@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Albergue - Login do Administrador</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; max-width: 400px; }
+        label { display: block; margin-top: 8px; }
+        input { padding: 5px; margin-bottom: 5px; }
+        button { padding: 5px 10px; margin-top: 8px; }
+        .caixa { border: 1px solid #ccc; padding: 15px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Albergue - Administração</h1>
+    </header>
+
+    <main>
+        <section class="caixa">
+            <h2>Login do administrador</h2>
+            <label>Email:</label>
+            <input type="email" id="email" value="admin@albergue.com">
+
+            <label>Senha:</label>
+            <input type="password" id="senha" value="admin123">
+
+            <br>
+            <button onclick="entrar()">Entrar</button>
+        </section>
+    </main>
+
+    <footer>
+        <p><a href="index.html">Voltar para a área do cliente</a></p>
+    </footer>
+
+    <script>
+        // Envia email e senha para o admin_login.php
+        async function entrar() {
+            var dados = {
+                email: document.getElementById('email').value,
+                senha: document.getElementById('senha').value
+            };
+
+            var resposta = await fetch('admin_login.php', {
+                method: 'POST',
+                body: JSON.stringify(dados)
+            });
+            var resultado = await resposta.json();
+
+            if (resultado.sucesso) {
+                window.location.href = 'admin/menuAdmin.php';
+            } else {
+                alert(resultado.mensagem);
+            }
+        }
+    </script>
+</body>
+</html>

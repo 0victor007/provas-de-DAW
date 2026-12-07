@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Albergue - Agendamento</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 30px; max-width: 800px; }
+        label { display: block; margin-top: 8px; }
+        input, select { padding: 5px; margin-bottom: 5px; }
+        button { padding: 5px 10px; margin-top: 8px; }
+        table { border-collapse: collapse; margin-top: 15px; width: 100%; }
+        th, td { border: 1px solid #999; padding: 6px 10px; text-align: left; }
+        th { background: #eee; }
+        .caixa { border: 1px solid #ccc; padding: 15px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Albergue</h1>
+        <nav>
+            <strong id="ola"></strong>
+            <button onclick="sair()">Sair</button>
+        </nav>
+    </header>
+
+    <main>
+        <section class="caixa">
+            <h2>Agendar um quarto e uma cama</h2>
+            <input type="hidden" id="agendamento-id">
+
+            <label>Quarto:</label>
+            <select id="quarto" onchange="carregarCamas()"></select>
+
+            <label>Cama disponível:</label>
+            <select id="cama"></select>
+
+            <label>Check-in:</label>
+            <input type="date" id="checkin">
+
+            <label>Check-out:</label>
+            <input type="date" id="checkout">
+
+            <br>
+            <button onclick="cadastrarAgendamento()">Cadastrar</button>
+            <button onclick="atualizarAgendamento()">Atualizar</button>
+            <button onclick="limparFormulario()">Limpar</button>
+        </section>
+
+        <section>
+            <h2>Meus agendamentos</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Quarto</th>
+                        <th>Cama</th>
+                        <th>Check-in</th>
+                        <th>Check-out</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="lista"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        // Guarda os agendamentos que vieram do servidor (usado no botão Editar)
+        var listaAgendamentos = [];
+
+        // Função que faz todas as chamadas para o agendamento.php.
+        // Sem "dados" faz GET; com "dados" faz POST enviando JSON.
+        async function chamarApi(acao, dados) {
+            var opcoes = {};
+            if (dados) {
+                opcoes = { method: 'POST', body: JSON.stringify(dados) };
+            }
+            var resposta = await fetch('agendamento.php?acao=' + acao, opcoes);
+            var resultado = await resposta.json();
+
+            // Se o cliente não estiver logado, volta para a tela de login
+            if (resultado.logado === false) {
+                window.location.href = 'index.html';
+                resultado.dados = [];
+            }
+            return resultado;
+        }
+
+        // Mostra o nome do cliente logado
+        async function carregarUsuario() {
+            var resposta = await chamarApi('sessao');
+            document.getElementById('ola').innerText = 'Olá, ' + resposta.nome + '!';
+        }
+
+        async function sair() {
+            await chamarApi('logout');
+            window.location.href = 'index.html';
+        }
+
+        // ---------- Selects de quarto e cama ----------
+
+        async function carregarQuartos() {
+            var resposta = await chamarApi('listar_quartos');
+            var select = document.getElementById('quarto');
+            select.innerHTML = '';
+            select.add(new Option('Escolha um quarto', ''));
+            for (var i = 0; i < resposta.dados.length; i++) {
+                var q = resposta.dados[i];
+                select.add(new Option('Quarto ' + q.numero, q.id));
+            }
+            carregarCamas();
+        }
+
+        // Carrega só as camas livres do quarto escolhido
+        async function carregarCamas() {
+            var quartoId = document.getElementById('quarto').value;
+            var select = document.getElementById('cama');
+            select.innerHTML = '';
+
+            if (quartoId == '') {
+                select.add(new Option('Escolha um quarto primeiro', ''));
+                return;
+            }
+
+            var resposta = await chamarApi('listar_camas_quarto', { quarto_id: quartoId });
+            if (resposta.dados.length == 0) {
+                select.add(new Option('Nenhuma cama livre', ''));
+                return;
+            }
+
+            select.add(new Option('Escolha uma cama', ''));
+            for (var i = 0; i < resposta.dados.length; i++) {
+                var c = resposta.dados[i];
+                select.add(new Option('Cama ' + c.codigo_cama, c.id));
+            }
+        }
+
+        // ---------- CRUD de agendamentos ----------
+
+        // LISTAR
+        async function listarAgendamentos() {
+            var resposta = await chamarApi('listar_agendamentos');
+            listaAgendamentos = resposta.dados;
+
+            var tabela = document.getElementById('lista');
+            tabela.innerHTML = '';
+
+            for (var i = 0; i < listaAgendamentos.length; i++) {
+                var a = listaAgendamentos[i];
+                tabela.innerHTML += '<tr>' +
+                    '<td>' + a.quarto_numero + '</td>' +
+                    '<td>' + a.codigo_cama + '</td>' +
+                    '<td>' + a.data_checkin + '</td>' +
+                    '<td>' + a.data_checkout + '</td>' +
+                    '<td>' +
+                        '<button onclick="editar(' + a.id + ')">Editar</button> ' +
+                        '<button onclick="cancelar(' + a.id + ')">Cancelar</button>' +
+                    '</td>' +
+                    '</tr>';
+            }
+        }
+
+        // CADASTRAR
+        async function cadastrarAgendamento() {
+            var dados = {
+                cama_id: document.getElementById('cama').value,
+                data_checkin: document.getElementById('checkin').value,
+                data_checkout: document.getElementById('checkout').value
+            };
+            var resposta = await chamarApi('cadastrar_agendamento', dados);
+            alert(resposta.mensagem);
+            if (resposta.sucesso) {
+                limparFormulario();
+                listarAgendamentos();
+            }
+        }
+
+        // EDITAR: o botão da tabela só preenche o formulário
+        async function editar(id) {
+            for (var i = 0; i < listaAgendamentos.length; i++) {
+                var a = listaAgendamentos[i];
+                if (a.id == id) {
+                    document.getElementById('agendamento-id').value = a.id;
+                    document.getElementById('quarto').value = a.quarto_id;
+                    await carregarCamas();
+                    document.getElementById('cama').value = a.cama_id;
+                    document.getElementById('checkin').value = a.data_checkin;
+                    document.getElementById('checkout').value = a.data_checkout;
+                }
+            }
+        }
+
+        // ATUALIZAR: botão do formulário, usado depois de clicar em Editar
+        async function atualizarAgendamento() {
+            var dados = {
+                id: document.getElementById('agendamento-id').value,
+                cama_id: document.getElementById('cama').value,
+                data_checkin: document.getElementById('checkin').value,
+                data_checkout: document.getElementById('checkout').value
+            };
+            if (dados.id == '') {
+                alert('Clique em Editar em um agendamento da tabela primeiro.');
+                return;
+            }
+            var resposta = await chamarApi('editar_agendamento', dados);
+            alert(resposta.mensagem);
+            if (resposta.sucesso) {
+                limparFormulario();
+                listarAgendamentos();
+            }
+        }
+
+        // CANCELAR (excluir)
+        async function cancelar(id) {
+            if (!confirm('Deseja cancelar este agendamento?')) {
+                return;
+            }
+            var resposta = await chamarApi('excluir_agendamento', { id: id });
+            alert(resposta.mensagem);
+            listarAgendamentos();
+        }
+
+        function limparFormulario() {
+            document.getElementById('agendamento-id').value = '';
+            document.getElementById('quarto').value = '';
+            document.getElementById('checkin').value = '';
+            document.getElementById('checkout').value = '';
+            carregarCamas();
+        }
+
+        // Ao abrir a página
+        carregarUsuario();
+        carregarQuartos();
+        listarAgendamentos();
+    </script>
+</body>
+</html>
